@@ -242,6 +242,8 @@ function duration(ms) {
   return `${m} د`;
 }
 const meta = (...parts) => parts.filter(x => x !== '' && x !== null && x !== undefined && x !== false).map(x => `<bdi>${x}</bdi>`).join(' · ');
+const isDemoId = id => String(id || '').indexOf('DM-') === 0;
+const demoCount = () => S.d ? ['Restaurants', 'Farms', 'Shipments', 'Sales', 'Collections', 'Expenses', 'Funding', 'Waste'].reduce((a, t) => a + (S.d[t] || []).filter(r => isDemoId(r.id)).length, 0) : 0;
 const can = (...roles) => S.user && roles.includes(S.user.role);
 const isAdmin = () => can('admin');
 
@@ -538,6 +540,7 @@ function viewHome(v) {
 
   v.innerHTML = `
     ${old.length ? `<div class="alert ${old.some(s => (Date.now() - parseD(s.date)) / 864e5 >= c.badDays) ? 'bad' : 'warn'}">تنبيه: ${old.length} شحنة في المستودع من ${c.warnDays} أيام أو أكثر — راجع قائمة الشحنات.</div>` : ''}
+    ${demoCount() ? `<div class="alert info">النظام فيه بيانات تجريبية (${demoCount()} سجل). ${isAdmin() ? 'تقدر تحذفها كلها من: المزيد ← البيانات التجريبية.' : 'هذي للتجربة فقط وبتنحذف قبل التشغيل الفعلي.'}</div>` : ''}
     ${c.short ? `<div class="alert bad">يوجد عجز في المخزون بمقدار ${c.short} حبة (مبيعات بدون شحنات مسجلة). راجع الإدخالات.</div>` : ''}
     ${acts.length ? `<div class="actions">${acts.join('')}</div>` : ''}
     <div class="section-title">اليوم والشهر</div>
@@ -572,7 +575,7 @@ const statusBadge = s => {
 function rowSale(s) {
   const r = S.c.rest[s.restaurant_id] || {};
   const q = s._lines.reduce((a, l) => a + l.qty, 0);
-  return `<div class="row ${s.void ? 'void' : ''}" data-open="Sales" data-id="${esc(s.id)}"><div class="main"><div class="title">${esc(r.name || '—')}</div><div class="meta">${meta(`<span class="num">${invNo(s.invoice_no)}</span>`, fmtDate(s.date), qtyText(q))}</div></div><div class="end">${M(s.total)}<div>${statusBadge(s)}</div></div></div>`;
+  return `<div class="row ${s.void ? 'void' : ''}" data-open="Sales" data-id="${esc(s.id)}"><div class="main"><div class="title">${esc(r.name || '—')}</div><div class="meta">${meta(`<span class="num">${invNo(s.invoice_no)}</span>`, fmtDate(s.date), qtyText(q))}</div></div><div class="end">${M(s.total)}<div>${isDemoId(s.id) ? '<span class="badge pri">تجريبي</span> ' : ''}${statusBadge(s)}</div></div></div>`;
 }
 const ROWS = {
   Sales: rowSale,
@@ -1108,14 +1111,14 @@ function viewMore(v) {
   const items = [];
   items.push(['pw', 'تغيير كلمة المرور']);
   if (isAdmin()) {
-    items.push(['users', 'المستخدمون والصلاحيات'], ['company', 'إعدادات الشركة والفاتورة'], ['partners', 'نسب أرباح الشركاء'], ['sizes', 'الأحجام والأسعار الافتراضية'], ['audit', 'سجل العمليات']);
+    items.push(['users', 'المستخدمون والصلاحيات'], ['company', 'إعدادات الشركة والفاتورة'], ['partners', 'نسب أرباح الشركاء'], ['sizes', 'الأحجام والأسعار الافتراضية'], ['demo', 'البيانات التجريبية'], ['audit', 'سجل العمليات']);
   }
   v.innerHTML = `
     <div class="card">${items.map(i => `<div class="row" data-m="${i[0]}"><div class="main"><div class="title">${i[1]}</div></div><div class="end muted">‹</div></div>`).join('')}</div>
     ${isAdmin() && S.d.links ? `<div class="card"><div class="small muted" style="margin-bottom:6px">ملفات النظام في Google Drive (لك فقط)</div><div class="btns"><a class="btn sec" style="text-align:center;text-decoration:none" target="_blank" ${HREF}="${S.d.links.sheet}">قاعدة البيانات</a><a class="btn sec" style="text-align:center;text-decoration:none" target="_blank" ${HREF}="${S.d.links.folder}">مجلد المرفقات</a></div></div>` : ''}
     <button class="btn danger" id="lo">تسجيل خروج</button>
     <div class="small muted" style="text-align:center;margin-top:16px">سيال برو · نظام إدارة التوزيع</div>`;
-  $$('[data-m]', v).forEach(el => el.onclick = () => ({ pw: () => renderChangePw(null, false), users: adminUsers, company: adminCompany, partners: adminPartners, sizes: adminSizes, audit: adminAudit })[el.dataset.m]());
+  $$('[data-m]', v).forEach(el => el.onclick = () => ({ pw: () => renderChangePw(null, false), users: adminUsers, company: adminCompany, partners: adminPartners, sizes: adminSizes, audit: adminAudit, demo: adminDemo })[el.dataset.m]());
   $('#lo', v).onclick = () => { call('logout').catch(() => {}); logoutLocal(); };
 }
 
@@ -1197,6 +1200,30 @@ function adminSizes() {
       draw(root);
       $('#sa2', root).onclick = () => { rows.push({ size: '', default_price: 0, active: true }); draw(root); };
       $('#ss2', root).onclick = () => busy($('#ss2', root), async () => { await call('saveSizes', { sizes: rows }); closeModal(); await load(); toast('تم الحفظ'); }).catch(() => {});
+    }
+  });
+}
+function adminDemo() {
+  const n = demoCount();
+  const d = new Date(); const pm = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+  const month = `${pm.getFullYear()}-${pad(pm.getMonth() + 1)}`;
+  openModal('البيانات التجريبية', `
+    <div class="alert info">البيانات التجريبية تساعدك تجرّب النظام والتقارير. كل سجلاتها أرقامها تبدأ بـ DM-، وفواتيرها مرقمة من SP-900001، فما تأثر على ترقيم فواتيرك الحقيقية.</div>
+    ${kv('الموجود حالياً', n ? `<b>${N(n)}</b> سجل تجريبي` : 'لا يوجد')}
+    <div class="btns" style="margin-top:14px">
+      ${n ? '<button class="btn danger" id="dmClear">حذف كل البيانات التجريبية</button>' : `<button class="btn" id="dmSeed">تعبئة شهر ${monthName(month)}</button>`}
+    </div>
+    <div class="hint" style="margin-top:8px">${n ? 'الحذف نهائي للسجلات التجريبية فقط، وبياناتك الحقيقية ما تتأثر.' : 'التعبئة تأخذ أقل من دقيقة: مزارع ومطاعم وشحنات يومية وفواتير وتحصيل ومصاريف وتمويل وتالف.'}</div>`, {
+    mount: root => {
+      const sb = $('#dmSeed', root), cb = $('#dmClear', root);
+      if (sb) sb.onclick = () => busy(sb, async () => {
+        const r = await call('seedDemo', { month });
+        closeModal(); await load();
+        toast(`تمت التعبئة: ${r.sales} فاتورة و${r.shipments} شحنة`);
+      }).catch(() => {});
+      if (cb) cb.onclick = () => { if (confirm('حذف كل البيانات التجريبية نهائياً؟ بياناتك الحقيقية ما تتأثر.')) busy(cb, async () => {
+        await call('clearDemo'); closeModal(); await load(); toast('تم حذف البيانات التجريبية');
+      }).catch(() => {}); };
     }
   });
 }
