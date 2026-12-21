@@ -4,6 +4,9 @@
     <meta charset="utf-8">
   <meta name="theme-color" content="#0D1B2A">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-title" content="سيال برو">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +17,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script>if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch (e) { document.documentElement.style.display = "none"; } }</script>
+  <script src="vendor/qrcode.js"></script>
   <style>
 :root{
   --bg:#F2F4F7; --card:#FFFFFF; --ink:#14201D; --muted:#66736F; --line:#E3E8E6;
@@ -35,7 +39,7 @@ button,input,select,textarea{font-family:inherit;font-size:15px;color:inherit}
 .shell{max-width:760px;margin:0 auto;padding:0 14px 96px}
 .topbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 10px;display:flex;align-items:center;gap:10px}
 .topbar .t{flex:1;min-width:0}
-.topbar h1{font-size:19px;margin:0;font-weight:800}
+.topbar h1{font-size:19px;margin:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topbar .sub{font-size:12.5px;color:var(--muted)}
 .icon-btn{border:1px solid var(--line);background:var(--card);border-radius:12px;height:40px;min-width:40px;padding:0 12px;cursor:pointer}
 .nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:6}
@@ -169,7 +173,8 @@ table.t td{padding:8px 4px;border-bottom:1px solid var(--line)}
   <script>
     window.addEventListener('error', function (e) {
       var a = document.getElementById('app');
-      if (a) a.insertAdjacentHTML('beforeend', '<pre style="direction:ltr;white-space:pre-wrap;color:#b91c1c;padding:16px;font-size:12px">' + String(e.message).replace(/</g, '&lt;') + ' @' + e.lineno + ':' + e.colno + '</pre>');
+      if (a) if (window.console) console.error(e.error || e.message);
+      if (a && !document.getElementById('app-err')) a.insertAdjacentHTML('beforeend', '<div id="app-err" style="color:#b91c1c;padding:16px;text-align:center;font-size:13px">حدث خطأ غير متوقع. حدّث الصفحة، وإذا تكرر الخطأ أبلغ المدير.</div>');
     });
   </script>
   <script>window.SP_API_URL = "https://script.google.com/macros/s/AKfycbyG6OdeT6C5AKS70xuWzPDsmbpvM6eiqfa5vNqpykC5ppJptiQZjyvcC6lRMxwJtiSgmQ/exec";</script>
@@ -223,10 +228,10 @@ const parseD = s => new Date(String(s).replace(' ', 'T') + (String(s).length <= 
 const day = s => String(s || '').slice(0, 10);
 const monthKey = s => String(s || '').slice(0, 7);
 const safeJSON = s => { try { return JSON.parse(s || '[]'); } catch (e) { return []; } };
-const invNo = n => 'SP-' + pad(n, 6);
+const invNo = n => esc('SP-' + pad(n, 6));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const monthName = k => { const [y, m] = k.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
-const fmtDate = s => { if (!s) return ''; const [d, t] = String(s).split(' '); const [y, m, dd] = d.split('-'); return `<span class="num">${dd}/${m}/${y}${t && t !== '00:00' ? ' ' + t : ''}</span>`; };
+const monthName = k => { const [y, m] = String(k).split('-'); return esc(`${MONTHS[Number(m) - 1] || ''} ${y}`); };
+const fmtDate = s => { if (!s) return ''; const [d, t] = String(s).split(' '); const [y, m, dd] = d.split('-'); return `<span class="num">${esc(dd)}/${esc(m)}/${esc(y)}${t && t !== '00:00' ? ' ' + esc(t) : ''}</span>`; };
 function qtyText(q) {
   q = Number(q) || 0;
   const c = Math.floor(q / 10), p = q % 10, parts = [];
@@ -242,6 +247,7 @@ function duration(ms) {
   return `${m} د`;
 }
 const meta = (...parts) => parts.filter(x => x !== '' && x !== null && x !== undefined && x !== false).map(x => `<bdi>${x}</bdi>`).join(' · ');
+const safeUrl = u => /^https:\/\//i.test(String(u || ''));
 const isDemoId = id => String(id || '').indexOf('DM-') === 0;
 const demoCount = () => S.d ? ['Restaurants', 'Farms', 'Shipments', 'Sales', 'Collections', 'Expenses', 'Funding', 'Waste'].reduce((a, t) => a + (S.d[t] || []).filter(r => isDemoId(r.id)).length, 0) : 0;
 const can = (...roles) => S.user && roles.includes(S.user.role);
@@ -266,8 +272,11 @@ function call(action, payload) {
     };
     const fail = () => reject(new Error('تعذر الاتصال بالخادم، تأكد من الإنترنت وحاول مرة ثانية'));
     if (window.SP_API_URL) {
-      fetch(window.SP_API_URL, { method: 'POST', body: JSON.stringify({ token: S.token, action: action, payload: payload || {} }), redirect: 'follow', credentials: 'omit' })
-        .then(r => r.json()).then(done, fail);
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctl ? setTimeout(() => ctl.abort(), 60000) : null;
+      fetch(window.SP_API_URL, { method: 'POST', body: JSON.stringify({ token: S.token, action: action, payload: payload || {} }), redirect: 'follow', credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+        .then(r => r.json()).then(done, e => (e && e.name === 'AbortError') ? reject(new Error('الخادم تأخر في الرد، حاول مرة ثانية')) : fail())
+        .finally(() => { if (timer) clearTimeout(timer); });
       return;
     }
     google.script.run.withSuccessHandler(done).withFailureHandler(fail).api(S.token, action, payload || {});
@@ -434,7 +443,8 @@ const modals = [];
 function openModal(title, body, opts = {}) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
-  bg.innerHTML = `<div class="modal"><div class="modal-h"><h2>${esc(title)}</h2><button class="icon-btn" data-close>✕</button></div><div class="modal-b">${body}</div></div>`;
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-h"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="إغلاق">✕</button></div><div class="modal-b">${body}</div></div>`;
+  bg._sticky = !!opts.sticky; bg._onClose = opts.onClose;
   $('#modal-root').appendChild(bg);
   modals.push(bg);
   bg.addEventListener('click', e => { if (e.target === bg && !opts.sticky) closeModal(); });
@@ -442,7 +452,8 @@ function openModal(title, body, opts = {}) {
   if (opts.mount) opts.mount($('.modal-b', bg), bg);
   return bg;
 }
-function closeModal() { const m = modals.pop(); if (m) m.remove(); }
+function closeModal() { const m = modals.pop(); if (m) { m.remove(); if (typeof m._onClose === 'function') m._onClose(); } }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modals.length && !modals[modals.length - 1]._sticky) closeModal(); });
 function closeAllModals() { while (modals.length) closeModal(); }
 
 /* =========================================================
@@ -460,7 +471,7 @@ function render() {
       <div class="topbar">
         ${logoImg(40)}
         <div class="t"><h1>${esc(titles[S.tab])}</h1><div class="sub">${esc(S.user.name)} · ${esc(S.user.roleName)}</div></div>
-        <button class="icon-btn" id="refresh" title="تحديث">${IC.refresh.replace('<svg', '<svg width="18" height="18"')}</button>
+        <button class="icon-btn" id="refresh" title="تحديث" aria-label="تحديث">${IC.refresh.replace('<svg', '<svg width="18" height="18"')}</button>
       </div>
       <div id="view"></div>
     </div>
@@ -535,7 +546,7 @@ function viewHome(v) {
   const old = c.openShips.filter(s => (Date.now() - parseD(s.date)) / 864e5 >= c.warnDays);
   const sizeRows = c.sizes.map(z => {
     const open = c.openShips.filter(s => Number(s.size) === z);
-    return `<tr><td class="bold">${z} جم</td><td>${qtyText(c.stock[z] || 0)}</td><td><span class="num">${N(c.stock[z] || 0)}</span></td><td>${open.length ? timerHTML(open[0]) : '<span class="muted small">—</span>'}</td></tr>`;
+    return `<tr><td class="bold">${esc(z)} جم</td><td>${qtyText(c.stock[z] || 0)}</td><td><span class="num">${N(c.stock[z] || 0)}</span></td><td>${open.length ? timerHTML(open[0]) : '<span class="muted small">—</span>'}</td></tr>`;
   }).join('');
 
   v.innerHTML = `
@@ -579,11 +590,11 @@ function rowSale(s) {
 }
 const ROWS = {
   Sales: rowSale,
-  Shipments: s => `<div class="row ${s.void ? 'void' : ''}" data-open="Shipments" data-id="${esc(s.id)}"><div class="main"><div class="title">${esc((S.c.farm[s.farm_id] || {}).name || '—')} · ${s.size} جم</div><div class="meta">${meta(fmtDate(s.date), qtyText(s.qty), S.c.ship[s.id] && S.c.ship[s.id].remaining > 0 && S.c.ship[s.id].remaining < s.qty ? `المتبقي ${N(S.c.ship[s.id].remaining)} حبة` : '', `<span class="num">${esc(s.id)}</span>`)}</div></div><div class="end">${s.void ? '<span class="badge">ملغاة</span>' : timerHTML(s)}</div></div>`,
+  Shipments: s => `<div class="row ${s.void ? 'void' : ''}" data-open="Shipments" data-id="${esc(s.id)}"><div class="main"><div class="title">${esc((S.c.farm[s.farm_id] || {}).name || '—')} · ${esc(s.size)} جم</div><div class="meta">${meta(fmtDate(s.date), qtyText(s.qty), S.c.ship[s.id] && S.c.ship[s.id].remaining > 0 && S.c.ship[s.id].remaining < s.qty ? `المتبقي ${N(S.c.ship[s.id].remaining)} حبة` : '', `<span class="num">${esc(s.id)}</span>`)}</div></div><div class="end">${s.void ? '<span class="badge">ملغاة</span>' : timerHTML(s)}</div></div>`,
   Collections: x => `<div class="row ${x.void ? 'void' : ''}" data-open="Collections" data-id="${esc(x.id)}"><div class="main"><div class="title">${esc((S.c.rest[x.restaurant_id] || {}).name || '—')}</div><div class="meta">${meta(fmtDate(x.date), esc(x.method), x.invoice_id ? 'فاتورة <span class="num">' + invNo((S.d.Sales.find(s => s.id === x.invoice_id) || {}).invoice_no || 0) + '</span>' : '')}</div></div><div class="end">${M(x.amount)}</div></div>`,
   Expenses: x => `<div class="row ${x.void ? 'void' : ''}" data-open="Expenses" data-id="${esc(x.id)}"><div class="main"><div class="title">${esc(x.category)}</div><div class="meta">${meta(fmtDate(x.date), esc(x.paid_by), esc(x.notes))}</div></div><div class="end">${M(x.amount)}</div></div>`,
   Funding: x => `<div class="row ${x.void ? 'void' : ''}" data-open="Funding" data-id="${esc(x.id)}"><div class="main"><div class="title">${esc(x.type)}</div><div class="meta">${meta(fmtDate(x.date), esc(x.created_by))}</div></div><div class="end">${M(x.amount)}</div></div>`,
-  Waste: x => `<div class="row ${x.void ? 'void' : ''}" data-open="Waste" data-id="${esc(x.id)}"><div class="main"><div class="title">${esc(x.reason)} · ${x.size} جم</div><div class="meta">${meta(fmtDate(x.date), qtyText(x.qty))}</div></div><div class="end">${M(S.c.cost['W' + x.id] || 0)}</div></div>`,
+  Waste: x => `<div class="row ${x.void ? 'void' : ''}" data-open="Waste" data-id="${esc(x.id)}"><div class="main"><div class="title">${esc(x.reason)} · ${esc(x.size)} جم</div><div class="meta">${meta(fmtDate(x.date), qtyText(x.qty))}</div></div><div class="end">${M(S.c.cost['W' + x.id] || 0)}</div></div>`,
   Restaurants: x => `<div class="row ${x.void ? 'void' : ''}" data-open="Restaurants" data-id="${esc(x.id)}"><div class="main"><div class="title">${esc(x.name)}</div><div class="meta">${meta(`<span class="num">${esc(x.phone || '')}</span>`, x.vat_number ? 'ضريبي <span class="num">' + esc(x.vat_number) + '</span>' : '')}</div></div><div class="end">${S.c.restBal[x.id] > 0.004 ? `<span class="badge bad">مدين</span><div>${M(S.c.restBal[x.id])}</div>` : '<span class="badge ok">لا ديون</span>'}</div></div>`,
   Farms: x => `<div class="row ${x.void ? 'void' : ''}" data-open="Farms" data-id="${esc(x.id)}"><div class="main"><div class="title">${esc(x.name)}</div><div class="meta">${esc(x.phone || '')}</div></div><div class="end">${N(S.d.Shipments.filter(s => !s.void && s.farm_id === x.id).length)} <span class="small muted">شحنة</span></div></div>`,
 };
@@ -617,14 +628,17 @@ function viewLists(v) {
     <div class="chips">${LISTS.map(l => `<button class="chip ${l[0] === t ? 'on' : ''}" data-list="${l[0]}">${l[1]}</button>`).join('')}</div>
     <div class="toolbar">
       <input id="q" placeholder="بحث…" value="${esc(S.q)}">
-      ${dated ? `<select id="mon"><option value="all" ${S.month === 'all' ? 'selected' : ''}>كل الأشهر</option>${months.map(m => `<option value="${m}" ${m === S.month ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select>` : ''}
+      ${dated ? `<select id="mon"><option value="all" ${S.month === 'all' ? 'selected' : ''}>كل الأشهر</option>${months.map(m => `<option value="${esc(m)}" ${m === S.month ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select>` : ''}
       ${addable ? `<button class="btn sm" id="addnew">+ جديد</button>` : ''}
     </div>
     <div class="small muted" style="margin:0 2px 8px">${totalLine()}</div>
     <div class="card">${rows.map(ROWS[t]).join('') || '<div class="empty">لا توجد سجلات</div>'}</div>`;
   $$('[data-list]', v).forEach(b => b.onclick = () => { S.list = b.dataset.list; S.q = ''; render(); });
   const q = $('#q', v);
-  q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const nq = $('#q'); nq.focus(); nq.setSelectionRange(pos, pos); };
+  q.oninput = () => {
+    clearTimeout(viewLists._t);
+    viewLists._t = setTimeout(() => { S.q = q.value; const pos = q.selectionStart; render(); const nq = $('#q'); if (nq) { nq.focus(); nq.setSelectionRange(pos, pos); } }, 250);
+  };
   if ($('#mon', v)) $('#mon', v).onchange = e => { S.month = e.target.value; render(); };
   if ($('#addnew', v)) $('#addnew', v).onclick = () => openForm(t);
   wireRows(v);
@@ -648,14 +662,14 @@ function openDetail(t, id) {
     title = 'فاتورة ' + invNo(r.invoice_no);
     const p = c.paid[r.id] || 0;
     body += kv('المطعم', esc((c.rest[r.restaurant_id] || {}).name)) + kv('التاريخ', fmtDate(r.date)) + kv('طريقة الدفع', esc(r.pay_type)) + kv('الحالة', statusBadge(r));
-    body += `<table class="t" style="margin:10px 0"><thead><tr><th>الحجم</th><th>الكمية</th><th>سعر الحبة</th><th>الإجمالي</th></tr></thead><tbody>${r._lines.map(l => `<tr><td>${l.size} جم</td><td>${qtyText(l.qty)}</td><td><span class="num">${money(l.price)}</span></td><td><span class="num">${money(l.total)}</span></td></tr>`).join('')}</tbody></table>`;
+    body += `<table class="t" style="margin:10px 0"><thead><tr><th>الحجم</th><th>الكمية</th><th>سعر الحبة</th><th>الإجمالي</th></tr></thead><tbody>${r._lines.map(l => `<tr><td>${esc(l.size)} جم</td><td>${qtyText(l.qty)}</td><td><span class="num">${money(l.price)}</span></td><td><span class="num">${money(l.total)}</span></td></tr>`).join('')}</tbody></table>`;
     body += kv('قبل الضريبة', M(r.subtotal)) + kv('الضريبة', M(r.vat)) + kv('<b>الإجمالي</b>', '<b>' + M(r.total) + '</b>') + kv('المدفوع', M(p)) + kv('المتبقي', M(Math.max(0, r.total - p)));
     if (isAdmin() && !r.void) body += kv('تكلفة البضاعة (FIFO)', M(c.cost['S' + r.id] || 0)) + kv('ربح الفاتورة قبل المصاريف', M(r.subtotal - (c.cost['S' + r.id] || 0)));
   } else if (t === 'Shipments') {
     const x = c.ship[r.id] || {};
     title = 'شحنة ' + r.id;
     body += `<div style="margin-bottom:8px">${r.void ? '' : timerHTML(r)}</div>`;
-    body += kv('المزرعة', esc((c.farm[r.farm_id] || {}).name)) + kv('تاريخ الاستلام', fmtDate(r.date)) + kv('الحجم', r.size + ' جم') + kv('الكمية', qtyText(r.qty) + ` (${N(r.qty)} حبة)`);
+    body += kv('المزرعة', esc((c.farm[r.farm_id] || {}).name)) + kv('تاريخ الاستلام', fmtDate(r.date)) + kv('الحجم', esc(r.size) + ' جم') + kv('الكمية', qtyText(r.qty) + ` (${N(r.qty)} حبة)`);
     if (!r.void) body += kv('المتبقي في المستودع', N(x.remaining) + ' حبة') + kv('أول خروج', x.firstOut ? fmtDate(x.firstOut) : '—') + kv('آخر خروج', x.lastOut ? fmtDate(x.lastOut) : '—');
     body += kv('المبلغ المدفوع', M(r.total)) + kv('ضريبة المشتريات', M(r.vat)) + kv('تكلفة الحبة (قبل الضريبة)', M(r.qty ? (r.total - r.vat) / r.qty : 0)) + kv('الدفع من', esc(r.paid_by));
   } else if (t === 'Collections') {
@@ -669,7 +683,7 @@ function openDetail(t, id) {
     body += kv('النوع', esc(r.type)) + kv('التاريخ', fmtDate(r.date)) + kv('المبلغ', M(r.amount));
   } else if (t === 'Waste') {
     title = 'تالف ' + r.id;
-    body += kv('السبب', esc(r.reason)) + kv('التاريخ', fmtDate(r.date)) + kv('الحجم', r.size + ' جم') + kv('الكمية', qtyText(r.qty)) + kv('التكلفة', M(c.cost['W' + r.id] || 0));
+    body += kv('السبب', esc(r.reason)) + kv('التاريخ', fmtDate(r.date)) + kv('الحجم', esc(r.size) + ' جم') + kv('الكمية', qtyText(r.qty)) + kv('التكلفة', M(c.cost['W' + r.id] || 0));
   } else if (t === 'Restaurants') {
     title = r.name;
     const inv = S.d.Sales.filter(s => !s.void && s.restaurant_id === r.id).sort((a, b) => b.date.localeCompare(a.date));
@@ -712,8 +726,10 @@ async function loadAttachment(img) {
   const id = img.dataset.att;
   try {
     const f = attCache[id] || (attCache[id] = await call('file', { id }));
-    const url = `data:${f.mime};base64,${f.data}`;
-    if (f.mime === 'application/pdf') { img.replaceWith(Object.assign(document.createElement('a'), { className: 'add-photo', textContent: 'PDF', href: url, download: id + '.pdf' })); return; }
+    const mime = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'].includes(f.mime) ? f.mime : 'application/octet-stream';
+    const url = `data:${mime};base64,${String(f.data).replace(/[^A-Za-z0-9+/=]/g, '')}`;
+    if (mime === 'application/pdf') { img.replaceWith(Object.assign(document.createElement('a'), { className: 'add-photo', textContent: 'PDF', href: url, download: String(id).replace(/[^\w.-]/g, '_') + '.pdf' })); return; }
+    if (mime.indexOf('image/') !== 0) { img.alt = '!'; return; }
     img.src = url;
     img.onclick = () => openModal('المرفق', `<img ${SRC}="${url}" style="width:100%;border-radius:12px">`);
   } catch (e) { img.alt = '!'; }
@@ -797,14 +813,14 @@ function wireFiles(root, F) {
 
 const TITLES = { Sales: 'فاتورة بيع', Shipments: 'استلام شحنة من مزرعة', Collections: 'تحصيل من مطعم', Expenses: 'مصروف', Funding: 'تحويل / تمويل', Waste: 'تسجيل تالف', Restaurants: 'مطعم', Farms: 'مزرعة' };
 
-function openForm(t, rec, preset) {
+function openForm(t, rec, preset, onSaved) {
   const edit = !!rec;
   rec = rec || Object.assign({}, preset || {});
   const F = { files: [], remove: [], lines: [] };
   const date = rec.date ? rec.date.replace(' ', 'T') : nowInput();
   const C = S.d.constants;
   let html = '';
-  if (!['Restaurants', 'Farms'].includes(t)) html += fld('التاريخ والوقت', `<input type="datetime-local" name="date" value="${date}">`);
+  if (!['Restaurants', 'Farms'].includes(t)) html += fld('التاريخ والوقت', `<input type="datetime-local" name="date" value="${esc(date)}">`);
   if (t === 'Restaurants') {
     html += fld('اسم المطعم', `<input name="name" value="${esc(rec.name)}">`)
       + fld('الجوال', `<input name="phone" inputmode="tel" dir="ltr" value="${esc(rec.phone)}">`)
@@ -820,7 +836,7 @@ function openForm(t, rec, preset) {
     html += fld('المزرعة', `<div style="display:flex;gap:8px"><select name="farm_id">${opt(farmOpts(), rec.farm_id, 'اختر المزرعة')}</select><button type="button" class="btn sec sm" data-quick="Farms">+ جديدة</button></div>`)
       + fld('الحجم', seg('size', S.c.sizes.map(String), String(rec.size || S.c.sizes[0])))
       + fld('الكمية المستلمة', qtyInputs(rec.qty))
-      + `<div class="grid2">${fld('المبلغ المدفوع (شامل)', `<input name="total" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${rec.total || ''}">`)}${fld('منها ضريبة', `<input name="vat" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${rec.vat || ''}" placeholder="0">`, '<a ' + HREF + '="#" id="calcVat">احسب 15%</a>')}</div>`
+      + `<div class="grid2">${fld('المبلغ المدفوع (شامل)', `<input name="total" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${esc(rec.total || '')}">`)}${fld('منها ضريبة', `<input name="vat" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${esc(rec.vat || '')}" placeholder="0">`, '<a ' + HREF + '="#" id="calcVat">احسب 15%</a>')}</div>`
       + fld('الدفع من', seg('paid_by', C.paidBy, rec.paid_by || (can('finance') ? 'حساب الشركة' : 'عهدة مساعد')))
       + fld('ملاحظات', `<textarea name="notes">${esc(rec.notes)}</textarea>`);
   } else if (t === 'Sales') {
@@ -833,20 +849,20 @@ function openForm(t, rec, preset) {
   } else if (t === 'Collections') {
     html += fld('المطعم', `<select name="restaurant_id">${opt(restOpts(), rec.restaurant_id, 'اختر المطعم')}</select>`)
       + fld('الفاتورة', `<select name="invoice_id"></select>`, 'اختر "على الحساب" لتوزيع المبلغ على أقدم الفواتير.')
-      + fld('المبلغ', `<input name="amount" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${rec.amount || ''}">`)
+      + fld('المبلغ', `<input name="amount" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${esc(rec.amount || '')}">`)
       + fld('طريقة الاستلام', seg('method', C.collectMethods, rec.method || (can('finance') ? C.collectMethods[1] : C.collectMethods[0])))
       + fld('ملاحظات', `<textarea name="notes">${esc(rec.notes)}</textarea>`);
   } else if (t === 'Expenses') {
     const cats = String(S.c.set.expense_categories || '').split(',').map(s => s.trim()).filter(String);
     if (rec.category && !cats.includes(rec.category)) cats.push(rec.category);
     html += fld('البند', `<select name="category">${opt(cats, rec.category, 'اختر البند')}</select>`)
-      + `<div class="grid2">${fld('المبلغ (شامل)', `<input name="amount" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${rec.amount || ''}">`)}${fld('منها ضريبة', `<input name="vat" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${rec.vat || ''}" placeholder="0">`, '<a ' + HREF + '="#" id="calcVat">احسب 15%</a>')}</div>`
+      + `<div class="grid2">${fld('المبلغ (شامل)', `<input name="amount" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${esc(rec.amount || '')}">`)}${fld('منها ضريبة', `<input name="vat" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${esc(rec.vat || '')}" placeholder="0">`, '<a ' + HREF + '="#" id="calcVat">احسب 15%</a>')}</div>`
       + fld('الدفع من', seg('paid_by', C.paidBy, rec.paid_by || (can('sales') ? 'عهدة مساعد' : 'حساب الشركة')))
       + fld('ملاحظات', `<textarea name="notes" placeholder="مثال: بنزين السيارة الأولى">${esc(rec.notes)}</textarea>`);
   } else if (t === 'Funding') {
     const types = Object.keys(C.fundingTypes).filter(k => C.fundingTypes[k].includes(S.user.role) || (edit && k === rec.type));
     html += fld('النوع', `<select name="type">${opt(types, rec.type || types[0])}</select>`, 'تحويل لمساعد: من حساب الشركة إلى عهدة مساعد. توريد: من عهدة مساعد إلى حساب الشركة.')
-      + fld('المبلغ', `<input name="amount" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${rec.amount || ''}">`)
+      + fld('المبلغ', `<input name="amount" type="number" inputmode="decimal" step="0.01" dir="ltr" value="${esc(rec.amount || '')}">`)
       + fld('ملاحظات', `<textarea name="notes">${esc(rec.notes)}</textarea>`);
   } else if (t === 'Waste') {
     html += fld('الحجم', seg('size', S.c.sizes.map(String), String(rec.size || S.c.sizes[0])))
@@ -916,8 +932,8 @@ function openForm(t, rec, preset) {
             return `<div class="line-card" data-i="${i}">
               <div class="lh"><span>البند ${i + 1}</span>${F.lines.length > 1 ? `<button type="button" class="x" data-del="${i}">حذف</button>` : ''}</div>
               ${seg('size' + i, S.c.sizes.map(String), String(l.size))}
-              <div class="qty" style="margin-top:8px"><div class="u"><input type="number" inputmode="numeric" min="0" data-f="cartons" value="${l.cartons}" placeholder="0"><em>كرتون</em></div><div class="u"><input type="number" inputmode="numeric" min="0" data-f="pieces" value="${l.pieces}" placeholder="0"><em>حبة</em></div></div>
-              <div class="grid2" style="margin-top:8px;align-items:center"><div class="u" style="position:relative"><input type="number" inputmode="decimal" step="0.01" data-f="price" value="${l.price}" placeholder="سعر الحبة" dir="ltr"></div><div class="small" style="text-align:left"><b data-lt>${money(q * (Number(l.price) || 0))}</b> ر.س</div></div>
+              <div class="qty" style="margin-top:8px"><div class="u"><input type="number" inputmode="numeric" min="0" data-f="cartons" value="${esc(l.cartons)}" placeholder="0"><em>كرتون</em></div><div class="u"><input type="number" inputmode="numeric" min="0" data-f="pieces" value="${esc(l.pieces)}" placeholder="0"><em>حبة</em></div></div>
+              <div class="grid2" style="margin-top:8px;align-items:center"><div class="u" style="position:relative"><input type="number" inputmode="decimal" step="0.01" data-f="price" value="${esc(l.price)}" placeholder="سعر الحبة" dir="ltr"></div><div class="small" style="text-align:left"><b data-lt>${money(q * (Number(l.price) || 0))}</b> ر.س</div></div>
               <div class="hint" data-hint>${lineHint(i)}</div>
             </div>`;
           }).join('');
@@ -966,20 +982,19 @@ function openForm(t, rec, preset) {
         await load();
         toast('تم الحفظ');
         if (t === 'Sales' && !edit) { const s = S.d.Sales.find(x => x.id === saved.id); if (s) showInvoice(s); }
-        if (typeof openForm.onQuickSaved === 'function') { openForm.onQuickSaved(t, saved); openForm.onQuickSaved = null; }
+        if (typeof onSaved === 'function') onSaved(t, saved);
       }).catch(() => {});
     }
   });
 }
 
 function quickAdd(t, parentRoot) {
-  openForm.onQuickSaved = (tt, saved) => {
+  openForm(t, null, null, (tt, saved) => {
     const sel = $(tt === 'Farms' ? '[name="farm_id"]' : '[name="restaurant_id"]', parentRoot);
     if (!sel) return;
     sel.innerHTML = opt(tt === 'Farms' ? farmOpts() : restOpts(), saved.id, tt === 'Farms' ? 'اختر المزرعة' : 'اختر المطعم');
     sel.dispatchEvent(new Event('change'));
-  };
-  openForm(t);
+  });
 }
 
 /* =========================================================
@@ -987,13 +1002,14 @@ function quickAdd(t, parentRoot) {
    ========================================================= */
 function tlvBase64(fields) {
   const enc = new TextEncoder(), bytes = [];
-  fields.forEach((v, i) => { const b = enc.encode(String(v)); bytes.push(i + 1, b.length, ...b); });
+  fields.forEach((v, i) => { let str = String(v), b = enc.encode(str); while (b.length > 255) { str = Array.from(str).slice(0, -1).join(''); b = enc.encode(str); } bytes.push(i + 1, b.length, ...b); });
   let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
   return btoa(bin);
 }
 function invoiceHTML(s) {
   const set = S.c.set, r = S.c.rest[s.restaurant_id] || {};
-  const iso = new Date(s.date.replace(' ', 'T') + ':00+03:00').toISOString().replace('.000Z', 'Z');
+  const dt = new Date(String(s.date).replace(' ', 'T') + ':00+03:00');
+  const iso = isNaN(dt) ? '' : dt.toISOString().replace('.000Z', 'Z');
   const qrData = tlvBase64([set.company_name || '', set.vat_number || '', iso, Number(s.total).toFixed(2), Number(s.vat).toFixed(2)]);
   let qr = '';
   try { const q = qrcode(0, 'M'); q.addData(qrData); q.make(); qr = `<img ${SRC}="${q.createDataURL(4, 2)}" alt="QR">`; } catch (e) { qr = '<div class="small muted">QR</div>'; }
@@ -1011,7 +1027,7 @@ function invoiceHTML(s) {
     <div class="inv-title">${b2b ? 'فاتورة ضريبية' : 'فاتورة ضريبية مبسطة'}</div>
     <div><b>العميل:</b> ${esc(r.name || '')}${r.vat_number ? ` — الرقم الضريبي: <span class="num">${esc(r.vat_number)}</span>` : ''}${r.address ? ` — ${esc(r.address)}` : ''}</div>
     <table><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الحبة شامل الضريبة</th><th>الإجمالي</th></tr></thead>
-      <tbody>${s._lines.map(l => `<tr><td>دجاج مبرّد ${l.size} جم</td><td>${qtyText(l.qty)}<div class="small muted">${l.qty} حبة</div></td><td><span class="num">${money(l.price)}</span></td><td><span class="num">${money(l.total)}</span></td></tr>`).join('')}</tbody></table>
+      <tbody>${s._lines.map(l => `<tr><td>دجاج مبرّد ${esc(l.size)} جم</td><td>${qtyText(l.qty)}<div class="small muted">${N(l.qty)} حبة</div></td><td><span class="num">${money(l.price)}</span></td><td><span class="num">${money(l.total)}</span></td></tr>`).join('')}</tbody></table>
     <div class="inv-tot">
       <div class="qr">${qr}</div>
       <div class="sum">
@@ -1034,7 +1050,7 @@ function showInvoice(s) {
     s._lines.map(l => `- ${l.size} جم: ${l.qty} حبة × ${money(l.price)}`).join('\n') + `\nالإجمالي شامل الضريبة: ${money(s.total)} ر.س\nطريقة الدفع: ${s.pay_type}`;
   const wa = 'https:' + '/' + '/wa.me/' + phone + '?text=' + encodeURIComponent(text);
   openModal('الفاتورة', `${html}${!S.c.set.vat_number ? '<div class="alert warn" style="margin-top:10px">أضف الرقم الضريبي للشركة من: المزيد ← إعدادات الشركة.</div>' : ''}
-    <div class="btns" style="margin-top:12px"><button class="btn" id="pr">طباعة / حفظ PDF</button><a class="btn sec" style="text-align:center;text-decoration:none" target="_blank" ${HREF}="${wa}">إرسال واتساب</a></div>`, {
+    <div class="btns" style="margin-top:12px"><button class="btn" id="pr">طباعة / حفظ PDF</button><a class="btn sec" style="text-align:center;text-decoration:none" target="_blank" rel="noopener noreferrer" ${HREF}="${esc(wa)}">إرسال واتساب</a></div>`, {
     mount: root => {
       $('#pr', root).onclick = () => { $('#print-root').innerHTML = html; setTimeout(() => { window.print(); setTimeout(() => $('#print-root').innerHTML = '', 500); }, 50); };
     }
@@ -1059,7 +1075,7 @@ function viewReports(v) {
   const pr = [['this', 'هذا الشهر'], ['last', 'الشهر الماضي'], ['year', 'هذه السنة'], ['all', 'الكل'], ['custom', 'فترة مخصصة']];
   const line = (k, val, cls) => `<div class="kv"><span class="k">${k}</span><span class="${cls || ''}">${val}</span></div>`;
   const maxR = Math.max(1, ...Object.values(p.byRest));
-  const sizeAging = S.c.openShips.map(s => `<div class="row" data-open="Shipments" data-id="${esc(s.id)}"><div class="main"><div class="title">${s.size} جم · ${esc((S.c.farm[s.farm_id] || {}).name || '')}</div><div class="meta">${meta(`متبقي ${S.c.ship[s.id].remaining} من ${s.qty} حبة`, 'استلام ' + fmtDate(s.date))}</div></div><div class="end">${timerHTML(s)}</div></div>`).join('');
+  const sizeAging = S.c.openShips.map(s => `<div class="row" data-open="Shipments" data-id="${esc(s.id)}"><div class="main"><div class="title">${esc(s.size)} جم · ${esc((S.c.farm[s.farm_id] || {}).name || '')}</div><div class="meta">${meta(`متبقي ${N(S.c.ship[s.id].remaining)} من ${N(s.qty)} حبة`, 'استلام ' + fmtDate(s.date))}</div></div><div class="end">${timerHTML(s)}</div></div>`).join('');
   v.innerHTML = `
     <div class="chips">${pr.map(x => `<button class="chip ${S.rp === x[0] ? 'on' : ''}" data-rp="${x[0]}">${x[1]}</button>`).join('')}</div>
     ${S.rp === 'custom' ? `<div class="grid2" style="margin-bottom:10px"><input type="date" id="rf" value="${from}"><input type="date" id="rt" value="${to}"></div>` : `<div class="small muted" style="margin:0 2px 10px">من ${fmtDate(from)} إلى ${fmtDate(to)}</div>`}
@@ -1078,7 +1094,7 @@ function viewReports(v) {
     </div>
     <div class="section-title">توزيع الأرباح على الشركاء</div>
     <div class="card"><table class="t"><thead><tr><th>الشريك</th><th>النسبة</th><th>نصيبه</th></tr></thead><tbody>
-      ${p.shares.map(x => `<tr><td class="bold">${esc(x.name)}</td><td><span class="num">${x.share}%</span></td><td>${M(x.amount)}</td></tr>`).join('')}
+      ${p.shares.map(x => `<tr><td class="bold">${esc(x.name)}</td><td><span class="num">${esc(x.share)}%</span></td><td>${M(x.amount)}</td></tr>`).join('')}
     </tbody></table>${p.net < 0 ? '<div class="alert warn" style="margin-top:10px">الفترة خاسرة — الأرقام السالبة تمثل حصة كل شريك من الخسارة.</div>' : ''}</div>
     <div class="section-title">ضريبة القيمة المضافة (للمحاسب)</div>
     <div class="card">
@@ -1115,7 +1131,7 @@ function viewMore(v) {
   }
   v.innerHTML = `
     <div class="card">${items.map(i => `<div class="row" data-m="${i[0]}"><div class="main"><div class="title">${i[1]}</div></div><div class="end muted">‹</div></div>`).join('')}</div>
-    ${isAdmin() && S.d.links ? `<div class="card"><div class="small muted" style="margin-bottom:6px">ملفات النظام في Google Drive (لك فقط)</div><div class="btns"><a class="btn sec" style="text-align:center;text-decoration:none" target="_blank" ${HREF}="${S.d.links.sheet}">قاعدة البيانات</a><a class="btn sec" style="text-align:center;text-decoration:none" target="_blank" ${HREF}="${S.d.links.folder}">مجلد المرفقات</a></div></div>` : ''}
+    ${isAdmin() && S.d.links && safeUrl(S.d.links.sheet) && safeUrl(S.d.links.folder) ? `<div class="card"><div class="small muted" style="margin-bottom:6px">ملفات النظام في Google Drive (لك فقط)</div><div class="btns"><a class="btn sec" style="text-align:center;text-decoration:none" target="_blank" rel="noopener noreferrer" ${HREF}="${esc(S.d.links.sheet)}">قاعدة البيانات</a><a class="btn sec" style="text-align:center;text-decoration:none" target="_blank" rel="noopener noreferrer" ${HREF}="${esc(S.d.links.folder)}">مجلد المرفقات</a></div></div>` : ''}
     <button class="btn danger" id="lo">تسجيل خروج</button>
     <div class="small muted" style="text-align:center;margin-top:16px">سيال برو · نظام إدارة التوزيع</div>`;
   $$('[data-m]', v).forEach(el => el.onclick = () => ({ pw: () => renderChangePw(null, false), users: adminUsers, company: adminCompany, partners: adminPartners, sizes: adminSizes, audit: adminAudit, demo: adminDemo })[el.dataset.m]());
@@ -1172,7 +1188,7 @@ function adminCompany() {
 function adminPartners() {
   const rows = S.d.Partners.map(p => Object.assign({}, p));
   const draw = root => {
-    $('#pl', root).innerHTML = rows.map((p, i) => `<div class="grid3" style="grid-template-columns:2fr 1fr auto;margin-bottom:8px"><input data-pn="${i}" value="${esc(p.name)}"><input data-ps="${i}" type="number" step="0.01" dir="ltr" value="${p.share}"><button class="x" data-pd="${i}">حذف</button></div>`).join('');
+    $('#pl', root).innerHTML = rows.map((p, i) => `<div class="grid3" style="grid-template-columns:2fr 1fr auto;margin-bottom:8px"><input data-pn="${i}" value="${esc(p.name)}"><input data-ps="${i}" type="number" step="0.01" dir="ltr" value="${esc(p.share)}"><button class="x" data-pd="${i}">حذف</button></div>`).join('');
     const sum = rows.reduce((a, p) => a + (Number(p.share) || 0), 0);
     $('#psum', root).innerHTML = `المجموع: <b class="num">${r2(sum)}%</b> ${Math.abs(sum - 100) > 0.001 ? '<span style="color:var(--bad)">— يجب أن يساوي 100%</span>' : '✓'}`;
     $$('[data-pn]', root).forEach(i => i.oninput = () => rows[i.dataset.pn].name = i.value);
@@ -1190,7 +1206,7 @@ function adminPartners() {
 function adminSizes() {
   const rows = S.d.Sizes.map(s => Object.assign({}, s));
   const draw = root => {
-    $('#sl', root).innerHTML = `<div class="grid3 small muted" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:4px"><span>الحجم (جم)</span><span>سعر الحبة الافتراضي</span><span>الحالة</span></div>` + rows.map((s, i) => `<div class="grid3" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:8px"><input data-sz="${i}" type="number" dir="ltr" value="${s.size}"><input data-sp="${i}" type="number" step="0.01" dir="ltr" value="${s.default_price}"><select data-sa="${i}">${opt([{ v: '1', t: 'فعّال' }, { v: '0', t: 'موقوف' }], s.active ? '1' : '0')}</select></div>`).join('');
+    $('#sl', root).innerHTML = `<div class="grid3 small muted" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:4px"><span>الحجم (جم)</span><span>سعر الحبة الافتراضي</span><span>الحالة</span></div>` + rows.map((s, i) => `<div class="grid3" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:8px"><input data-sz="${i}" type="number" dir="ltr" value="${esc(s.size)}"><input data-sp="${i}" type="number" step="0.01" dir="ltr" value="${esc(s.default_price)}"><select data-sa="${i}">${opt([{ v: '1', t: 'فعّال' }, { v: '0', t: 'موقوف' }], s.active ? '1' : '0')}</select></div>`).join('');
     $$('[data-sz]', root).forEach(i => i.oninput = () => rows[i.dataset.sz].size = i.value);
     $$('[data-sp]', root).forEach(i => i.oninput = () => rows[i.dataset.sp].default_price = i.value);
     $$('[data-sa]', root).forEach(i => i.onchange = () => rows[i.dataset.sa].active = i.value === '1');
